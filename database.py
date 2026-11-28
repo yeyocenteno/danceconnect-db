@@ -24,6 +24,7 @@ class Usuario(db.Model):
     picture = db.Column(db.String(255))
     role = db.Column(db.String(20), default='student')
     bio = db.Column(db.Text)
+    favorite_styles = db.Column(db.String(255))
     
     # Relaciones
     clases_creadas = db.relationship('Clase', backref='instructor', lazy=True)

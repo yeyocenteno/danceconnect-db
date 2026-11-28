@@ -65,7 +65,7 @@ def get_current_user_profile():
             "followerCount": len(follower_ids),
             "followingCount": len(following_ids),
             "postCount": len(clases_publicadas),
-            "favoriteStyles": _parse_favorite_disciplines(user_profile.favorite_styles),
+            "favoriteStyles": _parse_favorite_disciplines(getattr(user_profile, "favorite_styles", None)),
             "favorite_class_ids": favorite_class_ids,
             "posts": posts_data
         }
@@ -234,7 +234,7 @@ def get_public_profile(user_id):
         "followerCount": target_user.followers.count(),
         "followingCount": target_user.following.count(),
         "postCount": len(clases_publicadas),
-        "favoriteStyles": _parse_favorite_disciplines(target_user.favorite_styles),
+        "favoriteStyles": _parse_favorite_disciplines(getattr(target_user, "favorite_styles", None)),
         "isFollowing": is_following,
         "isOwnProfile": False,
         "posts": user_posts
