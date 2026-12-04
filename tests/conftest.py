@@ -1,5 +1,7 @@
 import secrets
 import tempfile
+from datetime import datetime, timezone
+from uuid import uuid4
 
 import pytest
 from flask_jwt_extended import create_access_token
@@ -78,6 +80,37 @@ def users(app, db):
             db.session.refresh(user)
             db.session.expunge(user)
     return users_by_role
+
+
+@pytest.fixture
+def guardar_clase(app, db):
+    from database import Clase
+
+    def guardar(publicador):
+        clase = Clase(
+            id=str(uuid4()),
+            publisherId=publicador.id,
+            name="Clase de salsa",
+            description="Pasos básicos y vueltas.",
+            style="Salsa",
+            discipline="Danza",
+            subdiscipline="Salsa",
+            startTime="10:00",
+            endTime="11:00",
+            difficulty="Principiante",
+            thumbnailUrl="https://images.example.invalid/salsa.png",
+            videoUrl="https://videos.example.invalid/salsa.mp4",
+            duration=60,
+            publishDate=datetime(2026, 1, 15, tzinfo=timezone.utc),
+        )
+        with app.app_context():
+            db.session.add(clase)
+            db.session.commit()
+            db.session.refresh(clase)
+            db.session.expunge(clase)
+        return clase
+
+    return guardar
 
 
 @pytest.fixture
