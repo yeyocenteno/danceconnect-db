@@ -48,3 +48,12 @@ def test_search_playlists_uses_mocked_spotify_token_and_search(client, spotify_h
         params={"q": "salsa", "type": "playlist", "limit": 5},
         timeout=10,
     )
+
+
+def test_buscar_playlists_sin_q_devuelve_400_sin_llamar_a_spotify(client, spotify_http):
+    respuesta = client.get("/playlists/search")
+
+    assert respuesta.status_code == 400
+    assert respuesta.get_json() == {"error": "Parámetro 'q' requerido"}
+    spotify_http.post.assert_not_called()
+    spotify_http.get.assert_not_called()
