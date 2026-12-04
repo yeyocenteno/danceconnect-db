@@ -1,3 +1,4 @@
+import pytest
 import requests
 from flask_jwt_extended import decode_token
 from sqlalchemy import select
@@ -90,11 +91,23 @@ def test_google_login_wrong_audience_returns_403_without_creating_user(
     google_tokeninfo.assert_called_once()
 
 
-def test_google_login_tokeninfo_network_failure_returns_500(client, google_tokeninfo):
+def test_login_google_sin_id_token_devuelve_400_sin_llamar_a_google(client, google_tokeninfo):
+    respuesta = client.post("/auth/google-login", json={"campo_invalido": "valor"})
+
+    assert respuesta.status_code == 400
+    assert respuesta.get_json() == {"error": "Missing id_token"}
+    google_tokeninfo.assert_not_called()
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="routes/google_auth.py:33-34 devuelve 500 por un fallo de red hacia Google",
+)
+def test_login_google_con_falla_de_red_devuelve_502_o_503(client, google_tokeninfo):
     google_tokeninfo.side_effect = requests.exceptions.ConnectionError("connection failed")
 
-    response = client.post("/auth/google-login", json={"id_token": "test-id-token"})
+    respuesta = client.post("/auth/google-login", json={"id_token": "test-id-token"})
 
-    assert response.status_code == 500
-    assert response.get_json()["error"].startswith("Error verificando token:")
     google_tokeninfo.assert_called_once()
+    assert respuesta.status_code in (502, 503)
