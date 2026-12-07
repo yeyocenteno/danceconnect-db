@@ -11,7 +11,7 @@ class Config:
     """Clase base de configuración"""
     
     # 1. Configuración de la Aplicación Flask
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'default-dev-secret-key-M0Ca')
+    SECRET_KEY = os.getenv("SECRET_KEY")
     """Clave secreta utilizada para firmar sesiones y cookies. ¡Cámbiala en producción!"""
     
     # 2. Rutas y Almacenamiento

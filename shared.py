@@ -27,9 +27,6 @@ GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 SPOTIFY_CLIENT_ID = os.getenv("SPOTIFY_CLIENT_ID")
 SPOTIFY_CLIENT_SECRET = os.getenv("SPOTIFY_CLIENT_SECRET")
 
-# Asegúrate de cambiar "TU_CLAVE_JWT_SECRETA_Y_LARGA_AQUI_2025" por una cadena aleatoria
-JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "0397c3e367d0d37f0eba7babcf146053271668f4e0ea009763ad04ac6038b3d3")
-
 
 def path_for(tabla: str):
     """Devuelve la ruta completa del archivo JSON para una tabla."""
