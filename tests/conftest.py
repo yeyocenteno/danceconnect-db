@@ -1,7 +1,5 @@
 import secrets
-import tempfile
 from datetime import datetime, timezone
-from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -15,13 +13,9 @@ def pytest_configure(config):
     # Configure the test process before pytest imports any test modules.
     env = pytest.MonkeyPatch()
     config.add_cleanup(env.undo)
-    nfs_directory = tempfile.TemporaryDirectory(prefix="danceconnect-test-nfs-")
-    config.add_cleanup(nfs_directory.cleanup)
-
     env.setenv("PYTHON_DOTENV_DISABLED", "1")
     env.setenv("DATABASE_URL", TEST_DATABASE_URL)
     env.setenv("JWT_SECRET_KEY", secrets.token_urlsafe(32))
-    env.setenv("NFS_PATH", str(Path(nfs_directory.name) / "datos"))
 
 
 @pytest.fixture(scope="session")

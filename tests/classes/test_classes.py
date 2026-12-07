@@ -1,3 +1,5 @@
+from uuid import UUID
+
 import pytest
 
 
@@ -59,7 +61,7 @@ def test_crear_clase_con_jwt_persiste_y_asigna_el_publicador_del_token(
 
     assert respuesta.status_code == 201
     creada = respuesta.get_json()
-    assert creada["id"]
+    assert UUID(creada["id"]).version == 4
     assert creada["publisherId"] == users["owner"].id
     detalle = client.get(f"/classes/{creada['id']}")
     assert detalle.status_code == 200

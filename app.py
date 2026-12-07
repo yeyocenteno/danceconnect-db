@@ -1,14 +1,13 @@
 import os
 from flask import Flask, jsonify
 from flask_cors import CORS
-from flask_jwt_extended import JWTManager, jwt_required
+from flask_jwt_extended import JWTManager
 from flask_migrate import Migrate
 from sqlalchemy import text
 
-# 1. IMPORTAR EL MODELO Y LA CONFIGURACIÓN
+# Carga .env antes de leer la configuración del servidor.
+import config
 from database import db
-from shared import TABLAS, path_for
-from utils import leer_json
 
 # ---------- Crear app ----------
 app = Flask(__name__)
@@ -65,18 +64,6 @@ def index():
         "database": "configured",
         "endpoints": ["/classes", "/usuarios", "/auth", "/playlists"]
     })
-
-@app.get("/<tabla>")
-def get_tabla(tabla):
-    if tabla not in TABLAS:
-        return jsonify({"error": "Tabla no existe"}), 404
-    return _leer_tabla_autenticada(tabla)
-
-
-@jwt_required()
-def _leer_tabla_autenticada(tabla):
-    return jsonify(leer_json(path_for(tabla)))
-
 
 @app.get("/health")
 def health():

@@ -1,7 +1,7 @@
 from flask import Blueprint, request, jsonify, abort
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from database import db, Clase, Usuario, ClaseFeed, ClaseDetalle
-from utils import generar_uuid
+from ids import generar_uuid
 import datetime
 
 classes_bp = Blueprint('classes', __name__, url_prefix='/classes')

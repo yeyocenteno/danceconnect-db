@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from shared import _spotify_get_token
+from spotify import _spotify_get_token
 import requests
 
 # Definición del Blueprint para Playlists

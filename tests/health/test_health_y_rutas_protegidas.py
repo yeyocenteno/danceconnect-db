@@ -22,6 +22,14 @@ def test_health_devuelve_503_si_falla_la_consulta(client, db, monkeypatch):
     ejecutar.assert_called_once()
 
 
+def test_rutas_de_tablas_retiradas_devuelven_404_con_y_sin_jwt(client, users, auth_header):
+    headers = auth_header(users["owner"])
+    for tabla in ("usuarios", "clases", "eventos", "playlists", "videos", "seguidores"):
+        ruta = f"/{tabla}"
+        assert client.get(ruta).status_code == 404, ruta
+        assert client.get(ruta, headers=headers).status_code == 404, ruta
+
+
 # POST /classes already checks the missing JWT in tests/classes/test_classes.py.
 @pytest.mark.parametrize(
     ("metodo", "ruta"),

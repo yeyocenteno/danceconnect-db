@@ -2,7 +2,7 @@
 
 from flask import Blueprint, request, jsonify, abort
 from database import db, Evento
-from utils import generar_uuid
+from ids import generar_uuid
 from auth_helpers import requires_auth
 
 events_bp = Blueprint('events', __name__, url_prefix='/eventos')

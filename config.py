@@ -14,10 +14,6 @@ class Config:
     SECRET_KEY = os.getenv("SECRET_KEY")
     """Clave secreta utilizada para firmar sesiones y cookies. ¡Cámbiala en producción!"""
     
-    # 2. Rutas y Almacenamiento
-    # Ruta donde se almacenan los archivos JSON (simulando un sistema de archivos persistente)
-    NFS_PATH = os.environ.get("NFS_PATH", "nfs_data")
-    
     # 3. Autenticación de Google OAuth
     # ID del cliente de Google para la verificación de tokens
     GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
