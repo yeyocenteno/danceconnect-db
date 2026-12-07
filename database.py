@@ -47,6 +47,7 @@ class Usuario(db.Model):
 
 class Clase(db.Model):
     __tablename__ = 'clases'
+    __table_args__ = (db.Index('ix_clases_post_type_event_date', 'postType', 'eventDate'),)
     id = db.Column(db.String(100), primary_key=True)
     publisherId = db.Column(db.String(100), db.ForeignKey('usuarios.id'), nullable=False)
     name = db.Column(db.String(100))
@@ -61,6 +62,14 @@ class Clase(db.Model):
     videoUrl = db.Column(db.String(255))
     duration = db.Column(db.Integer)
     publishDate = db.Column(db.DateTime, default=datetime.datetime.utcnow)
+    postType = db.Column(db.String(20), nullable=False, server_default='class')
+    isFree = db.Column(db.Boolean, nullable=False, server_default=db.false())
+    price = db.Column(db.Numeric(10, 2))
+    currency = db.Column(db.String(3))
+    eventDate = db.Column(db.DateTime)
+    location = db.Column(db.String(150))
+    address = db.Column(db.String(255))
+    spotifyPlaylistUrl = db.Column(db.String(255))
     
     
     # --- MODELOS PARA FRAGMENTACIÓN VERTICAL (VISTAS) ---
