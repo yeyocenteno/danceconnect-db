@@ -11,12 +11,8 @@ class Config:
     """Clase base de configuración"""
     
     # 1. Configuración de la Aplicación Flask
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'default-dev-secret-key-M0Ca')
+    SECRET_KEY = os.getenv("SECRET_KEY")
     """Clave secreta utilizada para firmar sesiones y cookies. ¡Cámbiala en producción!"""
-    
-    # 2. Rutas y Almacenamiento
-    # Ruta donde se almacenan los archivos JSON (simulando un sistema de archivos persistente)
-    NFS_PATH = os.environ.get("NFS_PATH", "nfs_data")
     
     # 3. Autenticación de Google OAuth
     # ID del cliente de Google para la verificación de tokens
@@ -34,9 +30,6 @@ class Config:
 class DevelopmentConfig(Config):
     """Configuración para desarrollo."""
     DEBUG = True
-    # Si la ruta NFS_PATH no existe, la crea
-    if not os.path.exists(Config.NFS_PATH):
-        os.makedirs(Config.NFS_PATH)
 
 class ProductionConfig(Config):
     """Configuración para producción."""

@@ -1,0 +1,19 @@
+[run]
+source = .
+relative_files = True
+omit =
+    tests/*
+    test_*.py
+    *_test.py
+    scripts/*
+    artifacts/*
+    .venv/*
+    venv/*
+    ids_venv/*
+    env/*
+    ENV/*
+    */site-packages/*
+
+[report]
+include_namespace_packages = True
+precision = 2
