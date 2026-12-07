@@ -1,7 +1,7 @@
 import os
 from flask import Flask, jsonify
 from flask_cors import CORS
-from flask_jwt_extended import JWTManager
+from flask_jwt_extended import JWTManager, jwt_required
 from flask_migrate import Migrate
 from sqlalchemy import text
 
@@ -70,9 +70,12 @@ def index():
 def get_tabla(tabla):
     if tabla not in TABLAS:
         return jsonify({"error": "Tabla no existe"}), 404
-    path = path_for(tabla)
-    data = leer_json(path)
-    return jsonify(data)
+    return _leer_tabla_autenticada(tabla)
+
+
+@jwt_required()
+def _leer_tabla_autenticada(tabla):
+    return jsonify(leer_json(path_for(tabla)))
 
 
 @app.get("/health")

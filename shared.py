@@ -8,9 +8,6 @@ import config
 # Directorio base
 DATA_DIR = config.Config.NFS_PATH
 
-# Crear carpeta data si no existe
-os.makedirs(DATA_DIR, exist_ok=True)
-
 # Tablas disponibles
 TABLAS = {
     "usuarios": "usuarios",
@@ -49,6 +46,7 @@ def load_json(tabla: str):
 def save_json(tabla: str, data):
     """Guarda datos en un archivo JSON."""
     ruta = path_for(tabla)
+    os.makedirs(DATA_DIR, exist_ok=True)
     with open(ruta, "w") as f:
         json.dump(data, f, indent=4)
 

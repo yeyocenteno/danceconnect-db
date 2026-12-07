@@ -34,9 +34,6 @@ class Config:
 class DevelopmentConfig(Config):
     """Configuración para desarrollo."""
     DEBUG = True
-    # Si la ruta NFS_PATH no existe, la crea
-    if not os.path.exists(Config.NFS_PATH):
-        os.makedirs(Config.NFS_PATH)
 
 class ProductionConfig(Config):
     """Configuración para producción."""

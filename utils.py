@@ -2,6 +2,7 @@ import base64
 import json
 import os
 import uuid
+from pathlib import Path
 
 from Crypto.Cipher import AES
 
@@ -53,7 +54,9 @@ def leer_json(ruta_completa):
 
 def guardar_json(path, data):
     datos_cifrados = cifrar(json.dumps(data))
-    with open(path, "w", encoding="utf-8") as archivo:
+    ruta = Path(path)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    with ruta.open("w", encoding="utf-8") as archivo:
         archivo.write(datos_cifrados)
 
 
