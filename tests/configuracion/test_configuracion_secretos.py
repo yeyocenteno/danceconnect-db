@@ -99,6 +99,20 @@ def test_configuracion_flask_lee_secret_key_del_entorno_sin_valor_por_defecto(mo
     assert runpy.run_module("config")["Config"].SECRET_KEY == clave
 
 
+def test_cargador_pide_el_csv_local_de_usuarios_sin_conectar(
+    tmp_path, monkeypatch, capsys, mysql_simulado
+):
+    from cargar_datos import main
+
+    _, conectar, _, _ = mysql_simulado
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "clases.csv").touch()
+
+    assert main() == 1
+    assert "usuarios.csv" in capsys.readouterr().out
+    conectar.assert_not_called()
+
+
 def test_plantilla_env_enumera_variables_sin_valores():
     raiz = Path(__file__).resolve().parents[2]
     plantilla = dotenv_values(raiz / ".env.example")

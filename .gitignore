@@ -38,6 +38,7 @@ data/
 nfs_data/
 /backups/
 /dump.sql
+usuarios.csv
 *.dump
 *.dump.sql
 *.sql.gz

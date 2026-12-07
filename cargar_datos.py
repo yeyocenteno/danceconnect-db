@@ -1,9 +1,14 @@
 import csv
 import os
 from datetime import datetime
+from pathlib import Path
 
 import mysql.connector
 from dotenv import load_dotenv
+
+
+ARCHIVO_USUARIOS = Path("usuarios.csv")
+ARCHIVO_CLASES = Path("clases.csv")
 
 
 def _configuracion_mysql():
@@ -34,7 +39,7 @@ def _cargar_archivos(cursor):
     usuarios_errores = 0
 
     # Usamos 'utf-8-sig' por si el archivo viene de Excel con BOM
-    with open('usuarios.csv', 'r', encoding='utf-8-sig', errors='replace') as f:
+    with ARCHIVO_USUARIOS.open(encoding='utf-8-sig', errors='replace') as f:
         reader = csv.DictReader(f)
         for row in reader:
             sql = """INSERT INTO usuarios (id, email, name, username, picture, role, bio)
@@ -63,7 +68,7 @@ def _cargar_archivos(cursor):
     clases_cargadas = 0
     clases_errores = 0
 
-    with open('clases.csv', 'r', encoding='utf-8-sig', errors='replace') as f:
+    with ARCHIVO_CLASES.open(encoding='utf-8-sig', errors='replace') as f:
         reader = csv.DictReader(f)
         for row in reader:
             # Asegurar que la duración sea un entero puro
@@ -120,6 +125,13 @@ def main():
         configuracion = _configuracion_mysql()
     except ValueError as error:
         print(error)
+        return 1
+
+    faltantes = [
+        str(archivo) for archivo in (ARCHIVO_USUARIOS, ARCHIVO_CLASES) if not archivo.is_file()
+    ]
+    if faltantes:
+        print(f"Proporciona estos archivos CSV locales: {', '.join(faltantes)}")
         return 1
 
     try:
