@@ -51,10 +51,6 @@ app.register_blueprint(classes_bp, url_prefix="/classes")
 app.register_blueprint(playlists_bp, url_prefix="/playlists")
 app.register_blueprint(usuarios_bp, url_prefix="/usuarios")
 
-# 5. CREACIÓN AUTOMÁTICA DE TABLAS
-with app.app_context():
-    db.create_all()
-
 # ---------- Rutas base ----------
 
 @app.get("/")
