@@ -5,10 +5,65 @@ from flask_jwt_extended import get_jwt_identity, jwt_required
 
 from database import Clase, Usuario, db, favoritos
 from ids import generar_uuid
-from routes.class_payload import class_changes
+from routes.class_payload import POST_TYPES, class_changes
 
 
 classes_bp = Blueprint("classes", __name__, url_prefix="/classes")
+_MAX_PAGE_SIZE = 50
+_UNPAGINATED_LIMIT = 500
+_MAX_OFFSET = 2**63 - 1
+
+
+def _utc_now():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _query_integer(value, name, default, minimum, maximum):
+    if value is None:
+        return default
+    error = f"{name} debe ser un entero entre {minimum} y {maximum}"
+    if not value.isascii() or not value.isdecimal() or len(value) > 19:
+        raise ValueError(error)
+    number = int(value)
+    if not minimum <= number <= maximum:
+        raise ValueError(error)
+    return number
+
+
+def _feed_select(args):
+    for name in ("type", "free", "limit", "offset"):
+        if len(args.getlist(name)) > 1:
+            raise ValueError(f"{name} solo puede enviarse una vez")
+
+    post_type = args.get("type")
+    if post_type is not None and post_type not in POST_TYPES:
+        raise ValueError("type debe ser class o event")
+
+    free = args.get("free")
+    if free is not None and free != "true":
+        raise ValueError("free debe ser true")
+
+    limit = _query_integer(args.get("limit"), "limit", _UNPAGINATED_LIMIT, 1, _MAX_PAGE_SIZE)
+    offset = _query_integer(args.get("offset"), "offset", 0, 0, _MAX_OFFSET)
+
+    statement = _class_select()
+    if post_type is not None:
+        statement = statement.where(Clase.postType == post_type)
+    if free == "true":
+        statement = statement.where(db.or_(Clase.isFree.is_(True), Clase.price == 0))
+
+    if post_type == "event":
+        now = _utc_now()
+        upcoming = Clase.eventDate >= now
+        statement = statement.order_by(
+            db.case((upcoming, 0), (Clase.eventDate.is_not(None), 1), else_=2),
+            db.case((upcoming, Clase.eventDate)).asc(),
+            db.case((Clase.eventDate < now, Clase.eventDate)).desc(),
+            Clase.id.asc(),
+        )
+    else:
+        statement = statement.order_by(Clase.publishDate.desc(), Clase.id.asc())
+    return statement.limit(limit).offset(offset)
 
 
 def _class_select():
@@ -68,7 +123,11 @@ def _serialize_class(clase, instructor, favorite_count):
 
 @classes_bp.route("/", methods=["GET"], strict_slashes=False)
 def get_all_classes():
-    rows = db.session.execute(_class_select())
+    try:
+        statement = _feed_select(request.args)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    rows = db.session.execute(statement)
     return jsonify([_serialize_class(*row) for row in rows]), 200
 
 
@@ -107,7 +166,7 @@ def create_class():
     clase = Clase(
         id=generar_uuid(),
         publisherId=current_user_id,
-        publishDate=datetime.now(timezone.utc).replace(tzinfo=None),
+        publishDate=_utc_now(),
         **changes,
     )
     db.session.add(clase)
