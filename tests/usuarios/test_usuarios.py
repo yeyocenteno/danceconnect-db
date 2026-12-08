@@ -38,15 +38,21 @@ def test_actualizar_mi_perfil_persiste_nombre_biografia_y_foto(client, sesion):
     assert perfil["profileImageUrl"] == cambios["picture"]
 
 
-def test_setup_inicial_guarda_username_y_disciplinas(client, sesion):
-    datos = {"username": "salsa_profesora", "favoriteStyles": ["Salsa", "Bachata"]}
+@pytest.mark.parametrize(
+    ("disciplinas", "esperadas"),
+    [(["Salsa", "Bachata"], ["Salsa", "Bachata"]), ([" Salsa ", "  "], ["Salsa"])],
+    ids=["dos-disciplinas", "recorta-espacios-y-descarta-blancos"],
+)
+def test_setup_inicial_guarda_username_y_disciplinas(client, sesion, disciplinas, esperadas):
+    datos = {"username": "salsa_profesora", "favoriteStyles": disciplinas}
 
     respuesta = client.put("/usuarios/setup-initial", json=datos, headers=sesion)
 
     assert respuesta.status_code == 200
+    assert respuesta.get_json()["favoriteStyles"] == esperadas
     perfil = client.get("/usuarios/me", headers=sesion).get_json()
     assert perfil["username"] == datos["username"]
-    assert perfil["favoriteStyles"] == datos["favoriteStyles"]
+    assert perfil["favoriteStyles"] == esperadas
 
 
 @pytest.mark.parametrize(
@@ -64,19 +70,18 @@ def test_setup_inicial_fuera_del_limite_de_disciplinas_devuelve_400(
     assert respuesta.status_code == 400
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="routes/usuarios.py:305-331 valida la longitud antes de quitar los blancos",
-)
-def test_setup_inicial_con_disciplinas_en_blanco_devuelve_400(client, sesion):
+@pytest.mark.parametrize("disciplinas", [["  "], ["  ", "\t\n"]], ids=["una", "dos"])
+def test_setup_inicial_con_disciplinas_en_blanco_devuelve_400(client, users, sesion, disciplinas):
     respuesta = client.put(
         "/usuarios/setup-initial",
-        json={"username": "salsa_profesora", "favoriteStyles": ["  "]},
+        json={"username": "salsa_profesora", "favoriteStyles": disciplinas},
         headers=sesion,
     )
 
     assert respuesta.status_code == 400
+    perfil = client.get("/usuarios/me", headers=sesion).get_json()
+    assert perfil["username"] == users["owner"].username
+    assert perfil["favoriteStyles"] == []
 
 
 def test_buscar_usuarios_filtra_por_username_sin_distinguir_mayusculas(

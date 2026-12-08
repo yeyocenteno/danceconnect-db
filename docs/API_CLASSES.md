@@ -28,3 +28,4 @@ Cada elemento de `posts` en `GET /usuarios/{id}` usa la misma representación qu
 ## Respuestas de autenticación y perfil
 
 - `POST /auth/google-login` devuelve `502` con el campo `error` si falla la conexión con Google o se agota el tiempo de espera. Un token rechazado por Google sigue devolviendo `401` y una audiencia incorrecta, `403`.
+- `PUT /usuarios/setup-initial` devuelve `400` con el campo `error` si `favoriteStyles` queda vacío al recortar y descartar los elementos en blanco. Por ejemplo, `[" Salsa ", "  "]` se acepta y se devuelve como `["Salsa"]`.

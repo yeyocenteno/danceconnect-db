@@ -299,11 +299,11 @@ def setup_initial():
 
     new_username = (data.get("username") or "").strip()
     new_styles = data.get("favoriteStyles")
+    favorite_styles = _serialize_favorite_disciplines(new_styles)
 
     if (
         not new_username
-        or not isinstance(new_styles, list)
-        or len(new_styles) < 1
+        or not favorite_styles
         or len(new_styles) > MAX_FAVORITE_DISCIPLINES
     ):
         return jsonify({"error": "Faltan username o disciplinas (entre 1 y 2)"}), 400
@@ -320,7 +320,7 @@ def setup_initial():
         return jsonify({"error": "El nombre de usuario ya existe. Por favor, elige otro."}), 409
 
     usuario.username = new_username
-    usuario.favorite_styles = _serialize_favorite_disciplines(new_styles)
+    usuario.favorite_styles = favorite_styles
     db.session.commit()
 
     return jsonify({
