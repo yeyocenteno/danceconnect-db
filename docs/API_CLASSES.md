@@ -7,6 +7,7 @@
 - `eventDate` acepta ISO 8601. Una entrada sin zona se interpreta en `America/Mexico_City`. Una fecha sin hora corresponde a la medianoche en esa zona. Si la entrada tiene un desplazamiento explícito o `Z`, se usa esa zona para determinar el instante. Se guarda en UTC con precisión de segundos y se devuelve con `+00:00` explícito.
 - `date` conserva el formato `YYYY-MM-DD` que usa Android. Es el día calendario en `America/Mexico_City` del evento o, si no hay evento, de la publicación. Por ejemplo, `2030-07-15T23:30:00` se devuelve como `eventDate: "2030-07-16T05:30:00+00:00"` y `date: "2030-07-15"`. `publishDate` conserva el día UTC de publicación y su formato anterior.
 - `spotifyPlaylistUrl`, cuando se proporciona, requiere HTTPS y el host `open.spotify.com`.
+- `instructorName` es opcional en `POST` y `PUT`. Se recortan los espacios de los extremos y se admiten hasta 120 caracteres. Un valor `null`, vacío o compuesto solo por espacios se guarda como `null` y la respuesta usa el nombre del publicador. Omitir el campo en un `PUT` conserva el nombre guardado.
 
 ## Listar publicaciones
 

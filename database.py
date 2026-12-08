@@ -76,6 +76,7 @@ class Clase(db.Model):
         db.String(100), db.ForeignKey('usuarios.id', name='clases_ibfk_1'), nullable=False
     )
     name = db.Column(db.String(100))
+    instructor_name = db.Column(db.String(120), nullable=True)
     description = db.Column(db.Text)
     style = db.Column(db.String(50))
     difficulty = db.Column(db.String(50))
