@@ -88,6 +88,67 @@ def test_crear_clase_sin_jwt_devuelve_401(client, datos_clase):
     assert respuesta.status_code == 401
 
 
+@pytest.mark.parametrize("nombre", ["María López", "Á" * 120], ids=["personalizado", "limite"])
+def test_crear_clase_persiste_y_lista_el_instructor_personalizado(
+    app, db, client, users, auth_header, datos_clase, nombre
+):
+    respuesta = client.post(
+        "/classes",
+        headers=auth_header(users["owner"]),
+        json={**datos_clase, "instructorName": f"  {nombre}  "},
+    )
+    assert respuesta.status_code == 201
+    creada = respuesta.get_json()
+    assert creada["instructorName"] == nombre
+    with app.app_context():
+        assert db.session.get(Clase, creada["id"]).instructor_name == nombre
+
+    listado = client.get("/classes")
+    assert listado.status_code == 200
+    publicacion, = listado.get_json()
+    assert publicacion["id"] == creada["id"]
+    assert publicacion["instructorName"] == nombre
+    assert publicacion["publisherUsername"] == users["owner"].username
+
+
+@pytest.mark.parametrize(
+    "campo",
+    [{}, {"instructorName": "   "}, {"instructorName": None}],
+    ids=["omitido", "espacios", "nulo"],
+)
+def test_crear_clase_sin_instructor_usa_el_nombre_del_publicador(
+    app, db, client, users, auth_header, datos_clase, campo
+):
+    publicador = users["owner"]
+    respuesta = client.post(
+        "/classes", headers=auth_header(publicador), json={**datos_clase, **campo}
+    )
+    assert respuesta.status_code == 201
+    creada = respuesta.get_json()
+    assert creada["instructorName"] == publicador.name
+    with app.app_context():
+        assert db.session.get(Clase, creada["id"]).instructor_name is None
+
+
+@pytest.mark.parametrize("vacio", ["", "   ", None], ids=["vacio", "espacios", "nulo"])
+def test_editar_clase_actualiza_y_limpia_el_instructor(
+    app, db, client, clase, users, auth_header, vacio
+):
+    publicador = users["owner"]
+    headers = auth_header(publicador)
+    ruta = f"/classes/{clase.id}"
+    assert client.get(ruta).get_json()["instructorName"] == publicador.name
+
+    assert client.put(ruta, headers=headers, json={"instructorName": "  Ana Pérez  "}).status_code == 200
+    assert client.put(ruta, headers=headers, json={"title": "Salsa avanzada"}).status_code == 200
+    assert client.get(ruta).get_json()["instructorName"] == "Ana Pérez"
+
+    assert client.put(ruta, headers=headers, json={"instructorName": vacio}).status_code == 200
+    assert client.get(ruta).get_json()["instructorName"] == publicador.name
+    with app.app_context():
+        assert db.session.get(Clase, clase.id).instructor_name is None
+
+
 def test_clase_con_eventdate_persiste_la_fecha_programada_en_el_detalle(
     client, users, auth_header, datos_clase, monkeypatch
 ):
@@ -502,6 +563,8 @@ def test_put_preserva_datos_omitidos_y_elimina_el_precio_al_cambiar_a_gratuito(
         pytest.param({"price": 100_000_000}, "price", id="precio-fuera-de-rango"),
         pytest.param({"currency": "US1"}, "currency", id="moneda-invalida"),
         pytest.param({"location": "x" * 151}, "location", id="ubicacion-larga"),
+        pytest.param({"instructorName": "x" * 121}, "instructorName", id="instructor-largo"),
+        pytest.param({"instructorName": 12}, "instructorName", id="instructor-no-textual"),
         pytest.param({"address": 12}, "address", id="direccion-no-textual"),
         pytest.param({"startTime": "25:00"}, "startTime", id="horario-invalido"),
         pytest.param(

@@ -17,6 +17,7 @@ _REQUIRED_FIELDS = {
 }
 _TEXT_FIELDS = {
     "title": ("name", 100),
+    "instructorName": ("instructor_name", 120),
     "description": ("description", None),
     "style": ("style", 50),
     "discipline": ("discipline", 50),
@@ -202,13 +203,14 @@ def serialize_class(clase, instructor, favorite_count):
     event_date = clase.eventDate.replace(tzinfo=timezone.utc) if clase.eventDate else None
     date_source = event_date or published_at
     local_date = date_source.astimezone(MEXICO_CITY).date().isoformat() if date_source else ""
-    instructor_name = instructor.name if instructor else None
+    instructor_name = (clase.instructor_name or "").strip()
+    publisher_name = instructor.name if instructor else None
     publisher_username = instructor.username if instructor else None
 
     return {
         "id": str(clase.id),
         "publisherId": str(clase.publisherId or ""),
-        "publisherUsername": publisher_username or instructor_name or "Usuario Desconocido",
+        "publisherUsername": publisher_username or publisher_name or "Usuario Desconocido",
         "publisherImageUrl": (instructor.picture if instructor else None) or "",
         "publishDate": published_at.date().isoformat() if published_at else "",
         "title": clase.name or "Sin título",
@@ -224,7 +226,7 @@ def serialize_class(clase, instructor, favorite_count):
         "imageUrl": clase.thumbnailUrl or "https://via.placeholder.com/300",
         "videoUrl": clase.videoUrl or "",
         "duration": clase.duration if clase.duration is not None else 0,
-        "instructorName": instructor_name or "Instructor Desconocido",
+        "instructorName": instructor_name or publisher_name or "Instructor Desconocido",
         "isAvailable": True,
         "totalFavorites": favorite_count,
         "postType": clase.postType,
