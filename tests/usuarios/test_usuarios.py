@@ -111,11 +111,6 @@ def test_perfil_publico_devuelve_identidad_y_publicaciones_sin_email(
     assert [publicacion["id"] for publicacion in perfil["posts"]] == [clase.id]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="routes/usuarios.py:218-225 devuelve name y thumbnailUrl; Android usa title e imageUrl",
-)
 def test_publicaciones_del_perfil_publico_usan_campos_del_cliente_android(
     client, users, sesion, perfil_ajeno, guardar_clase
 ):
@@ -129,6 +124,51 @@ def test_publicaciones_del_perfil_publico_usan_campos_del_cliente_android(
         clase.name,
         clase.thumbnailUrl,
     )
+    assert publicacion["name"] == clase.name
+    assert publicacion["thumbnailUrl"] == clase.thumbnailUrl
+
+
+def test_evento_del_perfil_publico_coincide_con_el_feed_y_detalle_de_clases(
+    client, users, auth_header, sesion, perfil_ajeno, guardar_clase
+):
+    guardar_clase(users["owner"])
+    datos = {
+        "title": "Show de salsa",
+        "discipline": "Danza",
+        "difficulty": "Nivel Abierto",
+        "imageUrl": "https://images.example.invalid/show.png",
+        "postType": "event",
+        "isFree": False,
+        "price": "25.50",
+        "currency": "USD",
+        "eventDate": "2030-07-15T23:30:00",
+        "location": "Teatro",
+        "address": "Calle Uno 15",
+        "spotifyPlaylistUrl": "https://open.spotify.com/playlist/abc",
+    }
+    creada = client.post("/classes", headers=auth_header(users["other"]), json=datos)
+    assert creada.status_code == 201
+    clase_id = creada.get_json()["id"]
+    favorito = client.post("/usuarios/me/favorites", headers=sesion, json={"class_id": clase_id})
+    assert favorito.status_code == 200
+
+    perfil = client.get(perfil_ajeno, headers=sesion)
+    feed = client.get("/classes?type=event")
+    detalle = client.get(f"/classes/{clase_id}")
+
+    assert perfil.status_code == feed.status_code == detalle.status_code == 200
+    assert perfil.get_json()["postCount"] == 1
+    evento, = perfil.get_json()["posts"]
+    resumen, = feed.get_json()
+    assert evento == {**resumen, "name": datos["title"], "thumbnailUrl": datos["imageUrl"]}
+    assert resumen == detalle.get_json()
+    for campo in ("postType", "isFree", "currency", "location", "address", "spotifyPlaylistUrl"):
+        assert evento[campo] == datos[campo]
+    assert evento["price"] == 25.50
+    assert evento["eventDate"] == "2030-07-16T05:30:00+00:00"
+    assert evento["date"] == "2030-07-15"
+    assert evento["free"] is False
+    assert evento["totalFavorites"] == 1
 
 
 @pytest.mark.parametrize("veces", [1, 2], ids=["primera-vez", "repetido"])

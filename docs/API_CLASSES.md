@@ -20,3 +20,7 @@
 | `offset` | Entero no negativo. Omite filas después de aplicar los filtros y el orden. Su valor por defecto es 0. |
 
 Un valor inválido o repetido para cualquiera de estos parámetros devuelve HTTP `400`.
+
+## Publicaciones del perfil público
+
+Cada elemento de `posts` en `GET /usuarios/{id}` usa la misma representación que `GET /classes/{id}`, incluidos los campos de eventos, `free` y `totalFavorites`. Por compatibilidad, cada elemento también devuelve `name` y `thumbnailUrl` con sus valores originales, que pueden ser `null`. Los campos `title` e `imageUrl` usan los mismos valores de respaldo que en `/classes`.

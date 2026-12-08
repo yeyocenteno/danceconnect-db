@@ -3,9 +3,9 @@ from datetime import datetime, timezone
 from flask import Blueprint, abort, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 
-from database import Clase, Usuario, db, favoritos
+from database import Clase, Usuario, db
 from ids import generar_uuid
-from routes.class_payload import MEXICO_CITY, POST_TYPES, class_changes
+from routes.class_payload import POST_TYPES, class_changes, class_payload_query, serialize_class
 
 
 classes_bp = Blueprint("classes", __name__, url_prefix="/classes")
@@ -46,7 +46,7 @@ def _feed_select(args):
     limit = _query_integer(args.get("limit"), "limit", _UNPAGINATED_LIMIT, 1, _MAX_PAGE_SIZE)
     offset = _query_integer(args.get("offset"), "offset", 0, 0, _MAX_OFFSET)
 
-    statement = _class_select()
+    statement = class_payload_query()
     if post_type is not None:
         statement = statement.where(Clase.postType == post_type)
     if free == "true":
@@ -66,63 +66,6 @@ def _feed_select(args):
     return statement.limit(limit).offset(offset)
 
 
-def _class_select():
-    favorite_count = (
-        db.select(db.func.count())
-        .select_from(favoritos)
-        .where(favoritos.c.clase_id == Clase.id)
-        .correlate(Clase)
-        .scalar_subquery()
-    )
-    return (
-        db.select(Clase, Usuario, favorite_count)
-        .select_from(Clase)
-        .outerjoin(Usuario, Usuario.id == Clase.publisherId)
-    )
-
-
-def _serialize_class(clase, instructor, favorite_count):
-    published_at = clase.publishDate.replace(tzinfo=timezone.utc) if clase.publishDate else None
-    event_date = clase.eventDate.replace(tzinfo=timezone.utc) if clase.eventDate else None
-    date_source = event_date or published_at
-    local_date = date_source.astimezone(MEXICO_CITY).date().isoformat() if date_source else ""
-    instructor_name = instructor.name if instructor else None
-    publisher_username = instructor.username if instructor else None
-
-    return {
-        "id": str(clase.id),
-        "publisherId": str(clase.publisherId or ""),
-        "publisherUsername": publisher_username or instructor_name or "Usuario Desconocido",
-        "publisherImageUrl": (instructor.picture if instructor else None) or "",
-        "publishDate": published_at.date().isoformat() if published_at else "",
-        "title": clase.name or "Sin título",
-        "description": clase.description or "",
-        "style": clase.style or "",
-        "discipline": clase.discipline or "",
-        "subdiscipline": clase.subdiscipline,
-        "startTime": clase.startTime,
-        "endTime": clase.endTime,
-        "time": clase.startTime or "",
-        "difficulty": clase.difficulty or "",
-        "date": local_date,
-        "imageUrl": clase.thumbnailUrl or "https://via.placeholder.com/300",
-        "videoUrl": clase.videoUrl or "",
-        "duration": clase.duration if clase.duration is not None else 0,
-        "instructorName": instructor_name or "Instructor Desconocido",
-        "isAvailable": True,
-        "totalFavorites": favorite_count,
-        "postType": clase.postType,
-        "isFree": clase.isFree,
-        "price": float(clase.price) if clase.price is not None else None,
-        "currency": clase.currency,
-        "eventDate": event_date.isoformat() if event_date else None,
-        "location": clase.location,
-        "address": clase.address,
-        "spotifyPlaylistUrl": clase.spotifyPlaylistUrl,
-        "free": clase.isFree or clase.price == 0,
-    }
-
-
 @classes_bp.route("/", methods=["GET"], strict_slashes=False)
 def get_all_classes():
     try:
@@ -130,22 +73,22 @@ def get_all_classes():
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
     rows = db.session.execute(statement)
-    return jsonify([_serialize_class(*row) for row in rows]), 200
+    return jsonify([serialize_class(*row) for row in rows]), 200
 
 
 @classes_bp.route("/<string:class_id>", methods=["GET"])
 def get_class_by_id(class_id):
-    row = db.session.execute(_class_select().where(Clase.id == class_id)).one_or_none()
+    row = db.session.execute(class_payload_query().where(Clase.id == class_id)).one_or_none()
     if row is None:
         return abort(404, description="Clase no encontrada")
-    return jsonify(_serialize_class(*row)), 200
+    return jsonify(serialize_class(*row)), 200
 
 
 @classes_bp.route("/me", methods=["GET"])
 @jwt_required()
 def get_my_classes():
-    rows = db.session.execute(_class_select().where(Clase.publisherId == get_jwt_identity()))
-    return jsonify([_serialize_class(*row) for row in rows]), 200
+    rows = db.session.execute(class_payload_query().where(Clase.publisherId == get_jwt_identity()))
+    return jsonify([serialize_class(*row) for row in rows]), 200
 
 
 @classes_bp.route("/", methods=["POST"], strict_slashes=False)
@@ -173,7 +116,7 @@ def create_class():
     )
     db.session.add(clase)
     db.session.commit()
-    return jsonify(_serialize_class(clase, instructor, 0)), 201
+    return jsonify(serialize_class(clase, instructor, 0)), 201
 
 
 @classes_bp.route("/<string:class_id>", methods=["PUT"])
