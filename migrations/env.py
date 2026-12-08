@@ -56,6 +56,25 @@ def include_name(name, type_, parent_names):
     return type_ != "table" or name not in {"vista_clase_feed", "vista_clase_detalle"}
 
 
+_RELATION_PRIMARY_KEYS = {
+    "favoritos": ("usuario_id", "clase_id"),
+    "seguidores": ("follower_id", "followed_id"),
+}
+
+
+def include_object(obj, name, type_, reflected, compare_to):
+    if type_ != "index" or not reflected or compare_to is not None or obj.unique:
+        return True
+    primary_key = _RELATION_PRIMARY_KEYS.get(obj.table.name)
+    # The baseline recreates these indexes explicitly; InnoDB can drop the implicit copies.
+    return not (
+        primary_key
+        and name == primary_key[0]
+        and tuple(obj.columns.keys()) == (name,)
+        and tuple(obj.table.primary_key.columns.keys()) == primary_key
+    )
+
+
 def run_migrations_offline():
     """Run migrations in 'offline' mode.
 
@@ -99,6 +118,7 @@ def run_migrations_online():
     if conf_args.get("process_revision_directives") is None:
         conf_args["process_revision_directives"] = process_revision_directives
     conf_args.setdefault("include_name", include_name)
+    conf_args.setdefault("include_object", include_object)
 
     connectable = get_engine()
 
