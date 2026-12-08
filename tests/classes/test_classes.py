@@ -246,6 +246,69 @@ def test_publicar_desde_android_con_alias_heredados_y_campos_ignorados(
     assert clase_creada["isAvailable"] is True
 
 
+@pytest.mark.parametrize(
+    "android_470efcd",
+    [pytest.param(True, id="android-470efcd"), pytest.param(False, id="sin-campos-nuevos")],
+)
+def test_post_de_android_crea_una_clase_y_conserva_la_respuesta_historica(
+    client, users, auth_header, monkeypatch, android_470efcd
+):
+    monkeypatch.setattr(classes, "_utc_now", lambda: datetime(2030, 7, 15, 16))
+    cuerpo = {
+        "id": "",
+        "title": "Introducción a la bachata",
+        "style": "Bachata",
+        "difficulty": "Principiante",
+        "date": "2030-07-20",
+        "imageUrl": "https://picsum.photos/400/300",
+        "publisherId": "test-owner",
+        "publisherUsername": "test_owner",
+        "instructorName": "Test Owner",
+        "description": "Pasos básicos y vueltas.",
+        "publishDate": "2030-07-15",
+        "time": "16:00",
+        "capacity": 30,
+        "discipline": "Danza",
+        "subdiscipline": "Bachata",
+        "startTime": "16:00",
+        "endTime": "17:00",
+        "currentAttendees": 0,
+        "isAvailable": True,
+        "totalFavorites": 0,
+    }
+    if android_470efcd:
+        # Gson omits nulls for the profile picture, playlist and event date.
+        cuerpo.update(
+            location="Estudio de baile",
+            address="Calle Uno 15",
+            price=0.0,
+            currency="MXN",
+            postType="class",
+            isFree=False,
+        )
+
+    respuesta = client.post("/classes", headers=auth_header(users["owner"]), json=cuerpo)
+
+    assert respuesta.status_code == 201
+    creada = respuesta.get_json()
+    assert UUID(creada["id"]).version == 4
+    respuesta_historica = {
+        campo: cuerpo[campo]
+        for campo in (
+            "publisherId", "publisherUsername", "publishDate", "title", "style", "discipline",
+            "subdiscipline", "startTime", "endTime", "time", "difficulty",
+            "imageUrl", "description", "instructorName", "totalFavorites", "isAvailable",
+        )
+    }
+    respuesta_historica["publisherImageUrl"] = ""
+    assert {campo: creada[campo] for campo in respuesta_historica} == respuesta_historica
+    assert creada["postType"] == "class"
+    assert creada["isFree"] is False
+    assert creada["eventDate"] is None
+    assert creada["price"] == cuerpo.get("price")
+    assert client.get(f"/classes/{creada['id']}").get_json() == creada
+
+
 def test_evento_persiste_y_usa_la_misma_respuesta_en_todas_las_lecturas(
     app, client, db, users, auth_header, datos_clase
 ):
