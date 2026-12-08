@@ -22,3 +22,60 @@ jobs:
         run: python -m pip install -r requirements-dev.txt
       - name: Run pytest
         run: python -m pytest -q
+
+  mysql-schema:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: danceconnect_ci
+          MYSQL_USER: danceconnect_ci
+          MYSQL_PASSWORD: ci-only-mysql-password
+          MYSQL_ROOT_PASSWORD: ci-only-mysql-root-password
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      JWT_SECRET_KEY: "danceconnect-ci-test-key-not-for-production"
+      PYTHON_DOTENV_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Check fresh and production-like schemas
+        env:
+          DATABASE_URL: "mysql+pymysql://danceconnect_ci:ci-only-mysql-password@127.0.0.1:${{ job.services.mysql.ports[3306] }}/danceconnect_ci"
+        run: |
+          python -m flask --app app db upgrade
+          python -m flask --app app db check
+
+          python - <<'PY'
+          import os
+
+          from sqlalchemy import create_engine, inspect
+
+          engine = create_engine(os.environ["DATABASE_URL"])
+          with engine.begin() as connection:
+              inspector = inspect(connection)
+              for table_name, index_name in (
+                  ("favoritos", "usuario_id"),
+                  ("seguidores", "follower_id"),
+              ):
+                  if any(index["name"] == index_name for index in inspector.get_indexes(table_name)):
+                      connection.exec_driver_sql(
+                          f"ALTER TABLE `{table_name}` DROP INDEX `{index_name}`"
+                      )
+          PY
+
+          python -m flask --app app db check
