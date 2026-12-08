@@ -24,3 +24,7 @@ Un valor inválido o repetido para cualquiera de estos parámetros devuelve HTTP
 ## Publicaciones del perfil público
 
 Cada elemento de `posts` en `GET /usuarios/{id}` usa la misma representación que `GET /classes/{id}`, incluidos los campos de eventos, `free` y `totalFavorites`. Por compatibilidad, cada elemento también devuelve `name` y `thumbnailUrl` con sus valores originales, que pueden ser `null`. Los campos `title` e `imageUrl` usan los mismos valores de respaldo que en `/classes`.
+
+## Respuestas de autenticación y perfil
+
+- `POST /auth/google-login` devuelve `502` con el campo `error` si falla la conexión con Google o se agota el tiempo de espera. Un token rechazado por Google sigue devolviendo `401` y una audiencia incorrecta, `403`.
