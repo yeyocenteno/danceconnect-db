@@ -1,9 +1,11 @@
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
 import pytest
 
 from database import Clase
+from routes import classes
 
 
 @pytest.fixture
@@ -55,8 +57,9 @@ def test_detalle_de_clase_inexistente_devuelve_404(client):
 
 
 def test_crear_clase_con_jwt_persiste_y_asigna_el_publicador_del_token(
-    client, users, auth_header, datos_clase
+    client, users, auth_header, datos_clase, monkeypatch
 ):
+    monkeypatch.setattr(classes, "_utc_now", lambda: datetime(2030, 7, 16, 2))
     datos_clase["publisherId"] = users["other"].id
     respuesta = client.post(
         "/classes", json=datos_clase, headers=auth_header(users["owner"])
@@ -70,7 +73,8 @@ def test_crear_clase_con_jwt_persiste_y_asigna_el_publicador_del_token(
     assert creada["isFree"] is False
     assert creada["price"] is None
     assert creada["eventDate"] is None
-    assert creada["date"] == creada["publishDate"]
+    assert creada["publishDate"] == "2030-07-16"
+    assert creada["date"] == "2030-07-15"
     detalle = client.get(f"/classes/{creada['id']}")
     assert detalle.status_code == 200
     datos_guardados = detalle.get_json()
@@ -235,7 +239,8 @@ def test_publicar_desde_android_con_alias_heredados_y_campos_ignorados(
     assert clase_creada["imageUrl"] == "content://danceconnect/images/1"
     assert clase_creada["discipline"] == "Salsa"
     assert clase_creada["time"] == clase_creada["startTime"] == "19:30"
-    assert clase_creada["date"] == clase_creada["publishDate"] != "2001-01-01"
+    assert clase_creada["date"] != "2001-01-01"
+    assert clase_creada["publishDate"] != "2001-01-01"
     assert clase_creada["price"] == 150.0
     assert clase_creada["currency"] == "MXN"
     assert clase_creada["isAvailable"] is True
@@ -280,7 +285,7 @@ def test_evento_persiste_y_usa_la_misma_respuesta_en_todas_las_lecturas(
     }
     assert detalle["postType"] == "event"
     assert detalle["eventDate"] == "2030-01-16T01:15:00+00:00"
-    assert detalle["date"] == "2030-01-16"
+    assert detalle["date"] == "2030-01-15"
     assert detalle["price"] == 123.45
     assert detalle["currency"] == "MXN"
     assert detalle["location"] == datos_clase["location"]
@@ -288,6 +293,55 @@ def test_evento_persiste_y_usa_la_misma_respuesta_en_todas_las_lecturas(
     assert detalle["spotifyPlaylistUrl"] == datos_clase["spotifyPlaylistUrl"]
     assert detalle["free"] is False
     assert detalle["totalFavorites"] == 1
+
+
+@pytest.mark.parametrize(
+    ("entrada", "instante_utc"),
+    [
+        pytest.param("2030-07-15T20:00:00", "2030-07-16T02:00:00+00:00", id="mexico-20h"),
+        pytest.param("2030-07-15T23:30:00", "2030-07-16T05:30:00+00:00", id="mexico-23h30"),
+        pytest.param("2030-07-16T03:30:00+02:00", "2030-07-16T01:30:00+00:00", id="zona-mas-2"),
+    ],
+)
+def test_eventdate_guarda_utc_y_date_devuelve_el_dia_en_mexico(
+    app, client, db, users, auth_header, datos_clase, entrada, instante_utc
+):
+    respuesta = client.post(
+        "/classes",
+        headers=auth_header(users["owner"]),
+        json={**datos_clase, "postType": "event", "eventDate": entrada},
+    )
+
+    assert respuesta.status_code == 201
+    creada = respuesta.get_json()
+    detalle = client.get(f"/classes/{creada['id']}").get_json()
+    assert detalle == creada
+    assert detalle["eventDate"] == instante_utc
+    assert detalle["date"] == "2030-07-15"
+    with app.app_context():
+        guardada = db.session.get(Clase, creada["id"])
+        assert guardada.eventDate == datetime.fromisoformat(instante_utc).replace(tzinfo=None)
+
+
+def test_feed_ordena_eventos_del_mismo_dia_en_mexico_segun_el_instante_actual(
+    client, users, auth_header, datos_clase, monkeypatch
+):
+    # 20:30 del 15 de julio en Ciudad de México.
+    monkeypatch.setattr(classes, "_utc_now", lambda: datetime(2030, 7, 16, 2, 30))
+    headers = auth_header(users["owner"])
+    eventos = []
+    for hora in ("20:00:00", "23:30:00"):
+        respuesta = client.post(
+            "/classes",
+            headers=headers,
+            json={**datos_clase, "postType": "event", "eventDate": f"2030-07-15T{hora}"},
+        )
+        assert respuesta.status_code == 201
+        eventos.append(respuesta.get_json())
+
+    listado = client.get("/classes?type=event")
+    assert listado.status_code == 200
+    assert listado.get_json() == [eventos[1], eventos[0]]
 
 
 @pytest.mark.parametrize(
@@ -334,7 +388,7 @@ def test_put_preserva_datos_omitidos_y_elimina_el_precio_al_cambiar_a_gratuito(
     )
     assert respuesta.status_code == 200
     antes = client.get(ruta).get_json()
-    assert antes["eventDate"] == "2030-01-02T00:00:00+00:00"
+    assert antes["eventDate"] == "2030-01-02T06:00:00+00:00"
     assert antes["price"] == 89.5
     assert antes["currency"] == "USD"
     assert antes["startTime"] == antes["endTime"] == clase.startTime
@@ -405,10 +459,11 @@ def test_put_no_puede_quitar_fecha_a_evento_sin_cambiar_el_tipo(
     assert client.put(ruta, headers=headers, json=evento).status_code == 200
 
     assert client.put(ruta, headers=headers, json={"eventDate": None}).status_code == 400
-    assert client.get(ruta).get_json()["eventDate"] == "2030-01-02T00:00:00+00:00"
+    assert client.get(ruta).get_json()["eventDate"] == "2030-01-02T06:00:00+00:00"
 
     clase_normal = {"postType": "class", "eventDate": None}
     assert client.put(ruta, headers=headers, json=clase_normal).status_code == 200
     detalle = client.get(ruta).get_json()
     assert detalle["eventDate"] is None
-    assert detalle["date"] == detalle["publishDate"]
+    assert detalle["publishDate"] == "2026-01-15"
+    assert detalle["date"] == "2026-01-14"

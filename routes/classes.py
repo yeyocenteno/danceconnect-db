@@ -5,7 +5,7 @@ from flask_jwt_extended import get_jwt_identity, jwt_required
 
 from database import Clase, Usuario, db, favoritos
 from ids import generar_uuid
-from routes.class_payload import POST_TYPES, class_changes
+from routes.class_payload import MEXICO_CITY, POST_TYPES, class_changes
 
 
 classes_bp = Blueprint("classes", __name__, url_prefix="/classes")
@@ -82,8 +82,10 @@ def _class_select():
 
 
 def _serialize_class(clase, instructor, favorite_count):
-    publish_date = clase.publishDate.date().isoformat() if clase.publishDate else ""
-    event_date = clase.eventDate
+    published_at = clase.publishDate.replace(tzinfo=timezone.utc) if clase.publishDate else None
+    event_date = clase.eventDate.replace(tzinfo=timezone.utc) if clase.eventDate else None
+    date_source = event_date or published_at
+    local_date = date_source.astimezone(MEXICO_CITY).date().isoformat() if date_source else ""
     instructor_name = instructor.name if instructor else None
     publisher_username = instructor.username if instructor else None
 
@@ -92,7 +94,7 @@ def _serialize_class(clase, instructor, favorite_count):
         "publisherId": str(clase.publisherId or ""),
         "publisherUsername": publisher_username or instructor_name or "Usuario Desconocido",
         "publisherImageUrl": (instructor.picture if instructor else None) or "",
-        "publishDate": publish_date,
+        "publishDate": published_at.date().isoformat() if published_at else "",
         "title": clase.name or "Sin título",
         "description": clase.description or "",
         "style": clase.style or "",
@@ -102,7 +104,7 @@ def _serialize_class(clase, instructor, favorite_count):
         "endTime": clase.endTime,
         "time": clase.startTime or "",
         "difficulty": clase.difficulty or "",
-        "date": event_date.date().isoformat() if event_date else publish_date,
+        "date": local_date,
         "imageUrl": clase.thumbnailUrl or "https://via.placeholder.com/300",
         "videoUrl": clase.videoUrl or "",
         "duration": clase.duration if clase.duration is not None else 0,
@@ -113,7 +115,7 @@ def _serialize_class(clase, instructor, favorite_count):
         "isFree": clase.isFree,
         "price": float(clase.price) if clase.price is not None else None,
         "currency": clase.currency,
-        "eventDate": event_date.replace(tzinfo=timezone.utc).isoformat() if event_date else None,
+        "eventDate": event_date.isoformat() if event_date else None,
         "location": clase.location,
         "address": clase.address,
         "spotifyPlaylistUrl": clase.spotifyPlaylistUrl,

@@ -2,9 +2,11 @@ import re
 from datetime import datetime, time, timezone
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 
 POST_TYPES = ("class", "event")
+MEXICO_CITY = ZoneInfo("America/Mexico_City")
 _REQUIRED_FIELDS = {
     "title": "name",
     "discipline": "discipline",
@@ -54,13 +56,14 @@ def _event_date(value):
         raise ValueError("eventDate debe ser una fecha ISO 8601 válida")
     try:
         parsed = datetime.fromisoformat(value)
-        if parsed.tzinfo is not None:
-            parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=MEXICO_CITY)
+        utc_date = parsed.astimezone(timezone.utc)
     except (ValueError, OverflowError):
         raise ValueError("eventDate debe ser una fecha ISO 8601 válida") from None
-    if parsed.year < 1000:
+    if utc_date.year < 1000:
         raise ValueError("eventDate está fuera del rango permitido")
-    return parsed.replace(microsecond=0)
+    return utc_date.replace(tzinfo=None, microsecond=0)
 
 
 def _price(value):
