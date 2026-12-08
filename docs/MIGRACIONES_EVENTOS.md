@@ -2,10 +2,6 @@
 
 La referencia [esquema_produccion_2026-12-07.sql](esquema_produccion_2026-12-07.sql) contiene las seis tablas de MySQL 8.4.13 y carece de filas y de `alembic_version`. El dump contiene `DROP TABLE`. Cárgalo únicamente en una base local desechable.
 
-## Etapas de integración
-
-`feature/migraciones-solo` incorpora las revisiones de Alembic y conserva el ORM anterior y `db.create_all()` al arrancar. La verificación de MySQL documentada abajo se hizo con los cambios de arranque y modelos de la segunda etapa, en `feature/migraciones-eventos` (`aa7ba23`). Usa ese código para probar el baseline en una base vacía y comparar el ORM con `flask db check`. En esta primera etapa, Flask crea las tablas antes de que Alembic pueda aplicar el baseline y el ORM sigue describiendo el esquema anterior.
-
 ## Comparación con el ORM anterior a B1
 
 | Área | Coincidencias y diferencias |
