@@ -17,3 +17,7 @@ La referencia [esquema_produccion_2026-12-07.sql](esquema_produccion_2026-12-07.
 `20261207_01_baseline` reemplaza la revisión previa `e7b267515166`, que intentaba eliminar `eventos` al empezar y no reproducía un esquema completo. La referencia indicada para este trabajo nunca fue versionada por Alembic. Una base que ya tenga otra revisión requiere conciliación aparte.
 
 En una base vacía se ejecuta `flask --app app db upgrade 20261207_01_baseline`. En una base existente que coincida con la referencia, se registra con `flask --app app db stamp 20261207_01_baseline`. El comando `stamp` crea y actualiza el registro de Alembic. Las tablas de la aplicación se conservan.
+
+## Limpieza opcional de las tablas de clases
+
+La revisión `20261207_03_opcional` está en `migrations/optional/`, fuera de las revisiones activas. Incluso un `flask db upgrade` sin argumentos conserva ambas tablas. Tras confirmar que están vacías en producción y autorizar la limpieza, se podrá activar la revisión moviéndola a `migrations/versions/`. Su padre es la revisión de integridad `20261207_04_integridad`. La propia revisión vuelve a comprobar ambas tablas antes de borrarlas.
