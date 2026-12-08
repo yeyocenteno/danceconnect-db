@@ -99,15 +99,20 @@ def test_login_google_sin_id_token_devuelve_400_sin_llamar_a_google(client, goog
     google_tokeninfo.assert_not_called()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="routes/google_auth.py:33-34 devuelve 500 por un fallo de red hacia Google",
+@pytest.mark.parametrize(
+    "error",
+    [requests.exceptions.ConnectionError, requests.exceptions.Timeout],
+    ids=["conexion", "timeout"],
 )
-def test_login_google_con_falla_de_red_devuelve_502_o_503(client, google_tokeninfo):
-    google_tokeninfo.side_effect = requests.exceptions.ConnectionError("connection failed")
+def test_login_google_con_falla_de_red_devuelve_502_o_503(
+    app, client, db, google_tokeninfo, error
+):
+    google_tokeninfo.side_effect = error("tokeninfo?id_token=test-id-token")
 
     respuesta = client.post("/auth/google-login", json={"id_token": "test-id-token"})
 
     google_tokeninfo.assert_called_once()
-    assert respuesta.status_code in (502, 503)
+    assert respuesta.status_code == 502
+    assert respuesta.get_json() == {"error": "No se pudo verificar el token con Google"}
+    with app.app_context():
+        assert db.session.scalar(select(Usuario.id)) is None

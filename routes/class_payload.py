@@ -4,6 +4,8 @@ from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
+from database import Clase, Usuario, db, favoritos
+
 
 POST_TYPES = ("class", "event")
 MEXICO_CITY = ZoneInfo("America/Mexico_City")
@@ -178,3 +180,60 @@ def class_changes(payload, existing=None):
     if effective("price") is not None and not effective("currency"):
         changes["currency"] = "MXN"
     return changes
+
+
+def class_payload_query():
+    favorite_count = (
+        db.select(db.func.count())
+        .select_from(favoritos)
+        .where(favoritos.c.clase_id == Clase.id)
+        .correlate(Clase)
+        .scalar_subquery()
+    )
+    return (
+        db.select(Clase, Usuario, favorite_count)
+        .select_from(Clase)
+        .outerjoin(Usuario, Usuario.id == Clase.publisherId)
+    )
+
+
+def serialize_class(clase, instructor, favorite_count):
+    published_at = clase.publishDate.replace(tzinfo=timezone.utc) if clase.publishDate else None
+    event_date = clase.eventDate.replace(tzinfo=timezone.utc) if clase.eventDate else None
+    date_source = event_date or published_at
+    local_date = date_source.astimezone(MEXICO_CITY).date().isoformat() if date_source else ""
+    instructor_name = instructor.name if instructor else None
+    publisher_username = instructor.username if instructor else None
+
+    return {
+        "id": str(clase.id),
+        "publisherId": str(clase.publisherId or ""),
+        "publisherUsername": publisher_username or instructor_name or "Usuario Desconocido",
+        "publisherImageUrl": (instructor.picture if instructor else None) or "",
+        "publishDate": published_at.date().isoformat() if published_at else "",
+        "title": clase.name or "Sin título",
+        "description": clase.description or "",
+        "style": clase.style or "",
+        "discipline": clase.discipline or "",
+        "subdiscipline": clase.subdiscipline,
+        "startTime": clase.startTime,
+        "endTime": clase.endTime,
+        "time": clase.startTime or "",
+        "difficulty": clase.difficulty or "",
+        "date": local_date,
+        "imageUrl": clase.thumbnailUrl or "https://via.placeholder.com/300",
+        "videoUrl": clase.videoUrl or "",
+        "duration": clase.duration if clase.duration is not None else 0,
+        "instructorName": instructor_name or "Instructor Desconocido",
+        "isAvailable": True,
+        "totalFavorites": favorite_count,
+        "postType": clase.postType,
+        "isFree": clase.isFree,
+        "price": float(clase.price) if clase.price is not None else None,
+        "currency": clase.currency,
+        "eventDate": event_date.isoformat() if event_date else None,
+        "location": clase.location,
+        "address": clase.address,
+        "spotifyPlaylistUrl": clase.spotifyPlaylistUrl,
+        "free": clase.isFree or clase.price == 0,
+    }

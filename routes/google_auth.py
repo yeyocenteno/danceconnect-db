@@ -4,6 +4,7 @@ from flask import Blueprint, request, jsonify
 import requests
 import os
 from flask_jwt_extended import create_access_token
+from requests.exceptions import RequestException
 from database import db, Usuario  # Importamos SQLAlchemy y el Modelo
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
@@ -30,8 +31,8 @@ def google_login():
             return jsonify({"error": "Invalid token from Google"}), 401
         
         payload = resp.json()
-    except Exception as e:
-        return jsonify({"error": f"Error verificando token: {str(e)}"}), 500
+    except RequestException:
+        return jsonify({"error": "No se pudo verificar el token con Google"}), 502
 
     # 2. Validar el CLIENT_ID (Seguridad)
     aud = payload.get("aud")

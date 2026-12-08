@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify, abort
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from database import db, Usuario, Clase
+from routes.class_payload import class_payload_query, serialize_class
 
 # Definición del Blueprint para Usuarios
 usuarios_bp = Blueprint('usuarios', __name__)
@@ -215,15 +216,12 @@ def get_public_profile(user_id):
     current_user = Usuario.query.get(current_user_id)
     is_following = target_user in current_user.following if current_user else False
 
-    clases_publicadas = Clase.query.filter_by(publisherId=user_id).all()
-    user_posts = [
-        {
-            "id": c.id,
-            "name": c.name,
-            "style": c.style,
-            "thumbnailUrl": c.thumbnailUrl
-        } for c in clases_publicadas
-    ]
+    rows = db.session.execute(class_payload_query().where(Clase.publisherId == user_id))
+    user_posts = []
+    for clase, publisher, favorite_count in rows:
+        publication = serialize_class(clase, publisher, favorite_count)
+        publication.update(name=clase.name, thumbnailUrl=clase.thumbnailUrl)
+        user_posts.append(publication)
 
     response_data = {
         "id": target_user.id,
@@ -233,7 +231,7 @@ def get_public_profile(user_id):
         "bio": target_user.bio or "",
         "followerCount": target_user.followers.count(),
         "followingCount": target_user.following.count(),
-        "postCount": len(clases_publicadas),
+        "postCount": len(user_posts),
         "favoriteStyles": _parse_favorite_disciplines(getattr(target_user, "favorite_styles", None)),
         "isFollowing": is_following,
         "isOwnProfile": False,
@@ -301,11 +299,11 @@ def setup_initial():
 
     new_username = (data.get("username") or "").strip()
     new_styles = data.get("favoriteStyles")
+    favorite_styles = _serialize_favorite_disciplines(new_styles)
 
     if (
         not new_username
-        or not isinstance(new_styles, list)
-        or len(new_styles) < 1
+        or not favorite_styles
         or len(new_styles) > MAX_FAVORITE_DISCIPLINES
     ):
         return jsonify({"error": "Faltan username o disciplinas (entre 1 y 2)"}), 400
@@ -322,7 +320,7 @@ def setup_initial():
         return jsonify({"error": "El nombre de usuario ya existe. Por favor, elige otro."}), 409
 
     usuario.username = new_username
-    usuario.favorite_styles = _serialize_favorite_disciplines(new_styles)
+    usuario.favorite_styles = favorite_styles
     db.session.commit()
 
     return jsonify({
