@@ -88,6 +88,29 @@ def test_crear_clase_sin_jwt_devuelve_401(client, datos_clase):
     assert respuesta.status_code == 401
 
 
+def test_clase_con_eventdate_persiste_la_fecha_programada_en_el_detalle(
+    client, users, auth_header, datos_clase, monkeypatch
+):
+    monkeypatch.setattr(classes, "_utc_now", lambda: datetime(2026, 12, 8, 18))
+    datos_clase.update(
+        postType="class",
+        date="2026-12-16",
+        eventDate="2026-12-16T23:30",
+        startTime="23:30",
+        endTime="23:59",
+    )
+    creada = client.post("/classes", json=datos_clase, headers=auth_header(users["owner"]))
+    assert creada.status_code == 201
+
+    detalle = client.get(f"/classes/{creada.get_json()['id']}")
+    assert detalle.status_code == 200
+    publicacion = detalle.get_json()
+    assert publicacion["postType"] == "class"
+    assert publicacion["eventDate"] == "2026-12-17T05:30:00+00:00"
+    assert publicacion["date"] == "2026-12-16"
+    assert publicacion["publishDate"] == "2026-12-08"
+
+
 @pytest.mark.parametrize("campo", ["title", "discipline", "difficulty", "imageUrl"])
 def test_crear_clase_sin_campo_obligatorio_devuelve_400(
     client, users, auth_header, datos_clase, campo
